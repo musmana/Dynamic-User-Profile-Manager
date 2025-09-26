@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProfileHub | Dynamic User Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .profile-card {
+            transition: all 0.3s ease;
+            border-top: 4px solid;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .profile-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+        }
+        
+        .profile-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+        
+        .avatar-placeholder {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .slide-out {
+            animation: slideOut 0.4s ease-out forwards;
+        }
+        
+        @keyframes slideOut {
+            to { opacity: 0; transform: translateX(100px); }
+        }
+        
+        .floating-action {
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .floating-action:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+        }
+        
+        .empty-state {
+            transition: all 0.3s ease;
+            opacity: 0.8;
+        }
+        
+        .empty-state:hover {
+            opacity: 1;
+            transform: scale(1.02);
+        }
+        
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+        }
+        
+        .avatar-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .avatar-option {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        
+        .avatar-option:hover {
+            transform: scale(1.1);
+        }
+        
+        .avatar-option.selected {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3);
+        }
+        
+        .login-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #10b981;
+            color: white;
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+    <div class="container max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-white mb-2">ProfileHub</h1>
+            <p class="text-white/80 text-lg">Manage your user profiles dynamically</p>
+            <div class="w-24 h-1 bg-white/50 rounded-full mx-auto mt-4"></div>
+        </header>
+
+        <!-- Current Session Info -->
+        <div id="sessionInfo" class="bg-white/10 backdrop-blur-sm rounded-xl p-4 mb-6 text-white max-w-md mx-auto hidden">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div id="currentAvatar" class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div>
+                        <p class="font-medium" id="currentUserName">User Name</p>
+                        <p class="text-sm opacity-80" id="currentUserEmail">user@example.com</p>
+                    </div>
+                </div>
+                <button id="logoutBtn" class="text-sm bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg transition-colors">
+                    Log Out
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="bg-white rounded-2xl shadow-2xl overflow-hidden">
+            <!-- Action Bar -->
+            <section class="p-6 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <h2 class="text-xl font-semibold text-gray-800">User Profiles</h2>
+                <div class="flex gap-3">
+                    <button id="addProfileBtn" class="floating-action px-4 py-2 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2">
+                        <i class="fas fa-user-plus"></i> Add Profile
+                    </button>
+                </div>
+            </section>
+
+            <!-- Profiles Grid -->
+            <section class="p-6">
+                <div id="profilesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Profiles will be dynamically added here -->
+                    <div id="emptyState" class="empty-state col-span-full text-center py-12">
+                        <i class="fas fa-users text-6xl text-gray-300 mb-4"></i>
+                        <p class="text-gray-500 text-lg">No profiles yet. Create your first profile!</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="text-center mt-8 text-white/70">
+            <p>Profiles are saved in your browser's local storage. Current session data is stored temporarily.</p>
+        </footer>
+    </div>
+
+    <!-- Add/Edit Profile Modal -->
+    <div id="profileModal" class="fixed inset-0 flex items-center justify-center z-50 hidden">
+        <div class="modal-overlay absolute inset-0" id="modalOverlay"></div>
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 relative z-10 transform transition-transform duration-300 scale-95" id="modalContent">
+            <h3 class="text-xl font-semibold text-gray-800 mb-2" id="modalTitle">Add New Profile</h3>
+            <p class="text-gray-500 text-sm mb-6">Enter the details for the new user profile</p>
+            
+            <form id="profileForm">
+                <div class="space-y-4">
+                    <div>
+                        <label for="nameInput" class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" id="nameInput" required 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div>
+                        <label for="emailInput" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                        <input type="email" id="emailInput" required 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Profile Avatar</label>
+                        <div class="avatar-options">
+                            <div class="avatar-option bg-purple-500 text-white" data-avatar="purple">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <div class="avatar-option bg-blue-500 text-white" data-avatar="blue">
+                                <i class="fas fa-user-tie"></i>
+                            </div>
+                            <div class="avatar-option bg-green-500 text-white" data-avatar="green">
+                                <i class="fas fa-user-graduate"></i>
+                            </div>
+                            <div class="avatar-option bg-red-500 text-white" data-avatar="red">
+                                <i class="fas fa-user-ninja"></i>
+                            </div>
+                            <div class="avatar-option bg-yellow-500 text-white" data-avatar="yellow">
+                                <i class="fas fa-user-astronaut"></i>
+                            </div>
+                            <div class="avatar-option bg-indigo-500 text-white" data-avatar="indigo">
+                                <i class="fas fa-user-md"></i>
+                            </div>
+                        </div>
+                        <input type="hidden" id="avatarInput" value="purple">
+                    </div>
+                </div>
+                
+                <div class="flex gap-3 justify-end mt-8">
+                    <button type="button" id="cancelBtn" class="px-4 py-2 text-gray-600 font-medium rounded-lg hover:bg-gray-100 transition-colors">Cancel</button>
+                    <button type="submit" id="saveBtn" class="px-4 py-2 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors">Save Profile</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const sessionInfo = document.getElementById('sessionInfo');
+        const currentAvatar = document.getElementById('currentAvatar');
+        const currentUserName = document.getElementById('currentUserName');
+        const currentUserEmail = document.getElementById('currentUserEmail');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const addProfileBtn = document.getElementById('addProfileBtn');
+        const profilesContainer = document.getElementById('profilesContainer');
+        const emptyState = document.getElementById('emptyState');
+        const profileModal = document.getElementById('profileModal');
+        const modalOverlay = document.getElementById('modalOverlay');
+        const modalContent = document.getElementById('modalContent');
+        const modalTitle = document.getElementById('modalTitle');
+        const profileForm = document.getElementById('profileForm');
+        const nameInput = document.getElementById('nameInput');
+        const emailInput = document.getElementById('emailInput');
+        const avatarInput = document.getElementById('avatarInput');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const avatarOptions = document.querySelectorAll('.avatar-option');
+
+        // State variables
+        let profiles = JSON.parse(localStorage.getItem('profiles')) || [];
+        let editingProfileId = null;
+        let currentSession = JSON.parse(sessionStorage.getItem('currentSession')) || null;
+
+        // Initialize the app
+        function init() {
+            renderProfiles();
+            setupEventListeners();
+            checkEmptyState();
+            updateSessionInfo();
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            addProfileBtn.addEventListener('click', () => openProfileModal());
+            
+            modalOverlay.addEventListener('click', closeProfileModal);
+            cancelBtn.addEventListener('click', closeProfileModal);
+            
+            profileForm.addEventListener('submit', handleProfileSubmit);
+            
+            avatarOptions.forEach(option => {
+                option.addEventListener('click', () => {
+                    avatarOptions.forEach(opt => opt.classList.remove('selected'));
+                    option.classList.add('selected');
+                    avatarInput.value = option.dataset.avatar;
+                });
+            });
+            
+            logoutBtn.addEventListener('click', logout);
+        }
+
+        // Render profiles in the grid
+        function renderProfiles() {
+            if (profiles.length === 0) {
+                emptyState.classList.remove('hidden');
+                profilesContainer.innerHTML = '';
+                profilesContainer.appendChild(emptyState);
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            
+            profilesContainer.innerHTML = profiles.map(profile => `
+                <div class="profile-card bg-white rounded-lg shadow-md p-5 fade-in" data-id="${profile.id}">
+                    ${currentSession && currentSession.id === profile.id ? '<div class="login-badge">Active</div>' : ''}
+                    <div class="flex items-center space-x-4 mb-4">
+                        <div class="avatar-placeholder w-16 h-16 rounded-full ${getAvatarColorClass(profile.avatar)}">
+                            ${getAvatarIcon(profile.avatar)}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="text-lg font-semibold text-gray-800 truncate">${profile.name}</h3>
+                            <p class="text-gray-600 text-sm truncate">${profile.email}</p>
+                        </div>
+                    </div>
+                    <div class="flex justify-between pt-4 border-t border-gray-100">
+                        <button class="login-btn px-3 py-1 bg-green-100 text-green-700 text-sm font-medium rounded-lg hover:bg-green-200 transition-colors flex items-center gap-1" data-id="${profile.id}">
+                            <i class="fas fa-sign-in-alt"></i> Log In
+                        </button>
+                        <div class="flex space-x-2">
+                            <button class="edit-btn px-3 py-1 bg-blue-100 text-blue-700 text-sm font-medium rounded-lg hover:bg-blue-200 transition-colors flex items-center gap-1" data-id="${profile.id}">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="delete-btn px-3 py-1 bg-red-100 text-red-700 text-sm font-medium rounded-lg hover:bg-red-200 transition-colors flex items-center gap-1" data-id="${profile.id}">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Add event listeners to dynamically created buttons
+            document.querySelectorAll('.login-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = btn.dataset.id;
+                    loginToProfile(id);
+                });
+            });
+            
+            document.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = btn.dataset.id;
+                    const profile = profiles.find(p => p.id === id);
+                    openProfileModal(id, profile.name, profile.email, profile.avatar);
+                });
+            });
+            
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = btn.dataset.id;
+                    deleteProfile(id);
+                });
+            });
+        }
+
+        // Open the profile modal for adding or editing
+        function openProfileModal(id = null, name = '', email = '', avatar = 'purple') {
+            editingProfileId = id;
+            
+            if (id) {
+                modalTitle.textContent = 'Edit Profile';
+                saveBtn.textContent = 'Update Profile';
+            } else {
+                modalTitle.textContent = 'Add New Profile';
+                saveBtn.textContent = 'Save Profile';
+            }
+            
+            nameInput.value = name;
+            emailInput.value = email;
+            avatarInput.value = avatar;
+            
+            // Select the correct avatar option
+            avatarOptions.forEach(option => {
+                option.classList.remove('selected');
+                if (option.dataset.avatar === avatar) {
+                    option.classList.add('selected');
+                }
+            });
+            
+            profileModal.classList.remove('hidden');
+            setTimeout(() => {
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        // Close the profile modal
+        function closeProfileModal() {
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+            
+            setTimeout(() => {
+                profileModal.classList.add('hidden');
+                editingProfileId = null;
+                profileForm.reset();
+            }, 300);
+        }
+
+        // Handle profile form submission
+        function handleProfileSubmit(e) {
+            e.preventDefault();
+            
+            const name = nameInput.value.trim();
+            const email = emailInput.value.trim();
+            const avatar = avatarInput.value;
+            
+            if (name === '' || email === '') {
+                alert('Please fill in all fields');
+                return;
+            }
+            
+            if (editingProfileId) {
+                // Update existing profile
+                profiles = profiles.map(profile => 
+                    profile.id === editingProfileId 
+                        ? { ...profile, name, email, avatar } 
+                        : profile
+                );
+            } else {
+                // Create new profile
+                const profile = {
+                    id: Date.now().toString(),
+                    name,
+                    email,
+                    avatar,
+                    createdAt: new Date().toISOString()
+                };
+                
+                profiles.unshift(profile);
+            }
+            
+            saveProfiles();
+            renderProfiles();
+            closeProfileModal();
+        }
+
+        // Delete a profile
+        function deleteProfile(id) {
+            if (!confirm('Are you sure you want to delete this profile?')) {
+                return;
+            }
+            
+            const profileElement = document.querySelector(`[data-id="${id}"]`);
+            profileElement.classList.add('slide-out');
+            
+            setTimeout(() => {
+                profiles = profiles.filter(profile => profile.id !== id);
+                
+                // If deleting the currently logged in profile, log out
+                if (currentSession && currentSession.id === id) {
+                    logout();
+                }
+                
+                saveProfiles();
+                renderProfiles();
+                checkEmptyState();
+            }, 400);
+        }
+
+        // Log in to a profile
+        function loginToProfile(id) {
+            const profile = profiles.find(p => p.id === id);
+            
+            if (profile) {
+                currentSession = {
+                    id: profile.id,
+                    name: profile.name,
+                    email: profile.email,
+                    avatar: profile.avatar,
+                    loginTime: new Date().toISOString()
+                };
+                
+                sessionStorage.setItem('currentSession', JSON.stringify(currentSession));
+                updateSessionInfo();
+                renderProfiles(); // Re-render to show active badge
+                
+                // Show a confirmation message
+                showNotification(`Logged in as ${profile.name}`);
+            }
+        }
+
+        // Log out of the current profile
+        function logout() {
+            if (currentSession) {
+                showNotification(`Logged out from ${currentSession.name}`);
+            }
+            
+            currentSession = null;
+            sessionStorage.removeItem('currentSession');
+            updateSessionInfo();
+            renderProfiles(); // Re-render to remove active badge
+        }
+
+        // Update the session info display
+        function updateSessionInfo() {
+            if (currentSession) {
+                sessionInfo.classList.remove('hidden');
+                currentUserName.textContent = currentSession.name;
+                currentUserEmail.textContent = currentSession.email;
+                currentAvatar.className = `w-10 h-10 rounded-full flex items-center justify-center text-white ${getAvatarColorClass(currentSession.avatar)}`;
+                currentAvatar.innerHTML = getAvatarIcon(currentSession.avatar);
+            } else {
+                sessionInfo.classList.add('hidden');
+            }
+        }
+
+        // Check if we should show the empty state
+        function checkEmptyState() {
+            if (profiles.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+        }
+
+        // Save profiles to localStorage
+        function saveProfiles() {
+            localStorage.setItem('profiles', JSON.stringify(profiles));
+        }
+
+        // Get avatar color class based on avatar type
+        function getAvatarColorClass(avatar) {
+            const colorMap = {
+                purple: 'bg-purple-500',
+                blue: 'bg-blue-500',
+                green: 'bg-green-500',
+                red: 'bg-red-500',
+                yellow: 'bg-yellow-500',
+                indigo: 'bg-indigo-500'
+            };
+            
+            return colorMap[avatar] || 'bg-purple-500';
+        }
+
+        // Get avatar icon based on avatar type
+        function getAvatarIcon(avatar) {
+            const iconMap = {
+                purple: '<i class="fas fa-user"></i>',
+                blue: '<i class="fas fa-user-tie"></i>',
+                green: '<i class="fas fa-user-graduate"></i>',
+                red: '<i class="fas fa-user-ninja"></i>',
+                yellow: '<i class="fas fa-user-astronaut"></i>',
+                indigo: '<i class="fas fa-user-md"></i>'
+            };
+            
+            return iconMap[avatar] || '<i class="fas fa-user"></i>';
+        }
+
+        // Show a temporary notification
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 fade-in';
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.classList.add('slide-out');
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 400);
+            }, 3000);
+        }
+
+        // Initialize the app when DOM is loaded
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
